@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold">Order Details #{{ order[0] }}</h1>
+        <a href="{{ url_for('admin_orders') }}" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded-md transition duration-300">
+            Back to Orders
+        </a>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Order Information -->
+        <div class="bg-[#fffae1] rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">Order Information</h2>
+            
+            <div class="space-y-3">
+                <div>
+                    <span class="font-semibold">Order ID:</span>
+                    <span>#{{ order[0] }}</span>
+                </div>
+                <div>
+                    <span class="font-semibold">Order Date:</span>
+                    <span>{{ order[7] | format_date }}</span>
+                </div>
+                <div>
+                    <span class="font-semibold">Status:</span>
+                    <span class="px-2 py-1 rounded-full text-xs 
+                        {% if order[5] == 'pending' %}bg-yellow-100 text-yellow-800
+                        {% elif order[5] == 'confirmed' %}bg-blue-100 text-blue-800
+                        {% elif order[5] == 'packed' %}bg-purple-100 text-purple-800
+                        {% elif order[5] == 'shipped' %}bg-indigo-100 text-indigo-800
+                        {% elif order[5] == 'out_for_delivery' %}bg-orange-100 text-orange-800
+                        {% elif order[5] == 'delivered' %}bg-green-100 text-green-800
+                        {% else %}bg-red-100 text-red-800{% endif %}">
+                        {{ order[5] }}
+                    </span>
+                </div>
+                <div>
+                    <span class="font-semibold">Payment Method:</span>
+                    <span>{{ 'Cash on Delivery' if order[3] == 'cod' else 'Online Payment' }}</span>
+                </div>
+                <div>
+                    <span class="font-semibold">Total Amount:</span>
+                    <span>{{ format_currency(order[1]) }}</span>
+                </div>
+                {% if order[6] %}
+                <div>
+                    <span class="font-semibold">Tracking Number:</span>
+                    <span>{{ order[6] }}</span>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Update Status Form -->
+            <div class="mt-6">
+                <h3 class="font-semibold mb-3">Update Order Status</h3>
+                <form action="{{ url_for('admin_update_order_status', order_id=order[0]) }}" method="POST">
+                    <div class="mb-3">
+                        <select name="status" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="pending" {% if order[5] == 'pending' %}selected{% endif %}>Pending</option>
+                            <option value="confirmed" {% if order[5] == 'confirmed' %}selected{% endif %}>Confirmed</option>
+                            <option value="packed" {% if order[5] == 'packed' %}selected{% endif %}>Packed</option>
+                            <option value="shipped" {% if order[5] == 'shipped' %}selected{% endif %}>Shipped</option>
+                            <option value="out_for_delivery" {% if order[5] == 'out_for_delivery' %}selected{% endif %}>Out for Delivery</option>
+                            <option value="delivered" {% if order[5] == 'delivered' %}selected{% endif %}>Delivered</option>
+                            <option value="cancelled" {% if order[5] == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <input type="text" name="tracking_number" value="{{ order[6] or '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Tracking Number">
+                    </div>
+                    <button type="submit" class="bg-primary hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md transition duration-300">
+                        Update Status
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Customer Information -->
+        <div class="bg-[#fffae1] rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">Customer Information</h2>
+            
+            <div class="space-y-3">
+                <div>
+                    <span class="font-semibold">Name:</span>
+                    <span>{{ order[8] }}</span>
+                </div>
+                <div>
+                    <span class="font-semibold">Email:</span>
+                    <span>{{ order[9] }}</span>
+                </div>
+                <div>
+                    <span class="font-semibold">Shipping Address:</span>
+                    <pre class="mt-1 text-sm whitespace-pre-wrap">{{ order[2] }}</pre>
+                </div>
+            </div>
+            
+           <!-- Payment Proof (if online payment) -->
+            {% if order[3] == 'online' and order[4] %}
+            <div class="mt-6">
+                <h3 class="font-semibold mb-3">Payment Proof</h3>
+                <!-- <img src="{{ url_for('static', filename='uploads/payment_proofs/' + order[4]) }}" 
+                    alt="Payment Proof" class="w-64 h-64 object-contain rounded-md border"> -->
+            <img src="{{ url_for('static', filename='uploads/payment_proofs/' + order[4]) }}" 
+            alt="Payment Proof" 
+            class="w-64 h-64 object-contain rounded-md border cursor-pointer"
+            onclick="openImageModal(this.src)">
+        
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Order Items -->
+        <div class="bg-[#fffae1] rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">Order Items</h2>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="px-4 py-2 text-left">Product Image</th>
+                            <th class="px-4 py-2 text-left">Product Name</th>
+                            <th class="px-4 py-2 text-center">Quantity</th>
+                            <th class="px-4 py-2 text-center">Unit Price</th>
+                            <th class="px-4 py-2 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order_items %}
+                        <tr class="border-b border-gray-200">
+                            <td class="px-4 py-3">
+                                <img src="{{ url_for('static', filename='uploads/products/' + item[6]) if item[6] else 'https://via.placeholder.com/60' }}" 
+                                    alt="{{ item[5] }}" class="w-16 h-16 object-cover rounded-md">
+                            </td>
+                            <td class="px-4 py-3">
+                                <h3 class="font-semibold">{{ item[5] }}</h3>  <!-- Product Name -->
+                            </td>
+                            <td class="px-4 py-3 text-center">{{ item[3] }}</td>  <!-- Quantity -->
+                            <td class="px-4 py-3 text-center">{{ format_currency(item[4]) }}</td>  <!-- Unit Price -->
+                            <td class="px-4 py-3 text-right font-semibold">{{ format_currency(item[4] * item[3]) }}</td>  <!-- Total -->
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4" class="px-4 py-3 text-right font-semibold border-t border-gray-200">Grand Total:</td>
+                            <td class="px-4 py-3 text-right font-semibold text-lg border-t border-gray-200">{{ format_currency(order[1]) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Image Modal -->
+<div id="imageModal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden z-50">
+    <span class="absolute top-5 right-5 text-white text-3xl cursor-pointer" onclick="closeImageModal()">&times;</span>
+    <img id="modalImage" src="" class="max-h-[90%] max-w-[90%] rounded-md shadow-lg">
+</div>
+<script>
+function openImageModal(src) {
+    const modal = document.getElementById('imageModal');
+    const modalImg = document.getElementById('modalImage');
+    modalImg.src = src;
+    modal.classList.remove('hidden');
+}
+
+function closeImageModal() {
+    document.getElementById('imageModal').classList.add('hidden');
+}
+
+// Optional: close when clicking outside image
+document.getElementById('imageModal').addEventListener('click', function(e) {
+    if (e.target.id === 'imageModal') {
+        closeImageModal();
+    }
+});
+</script>
+
+{% endblock %}
